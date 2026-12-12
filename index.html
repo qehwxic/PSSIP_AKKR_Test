@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JavaScript — тренажёр и тест</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+ <div class="bar">
+  <h1>JavaScript · вопросы</h1>
+  <button id="mStudy" class="on">Обучение</button>
+  <button id="mTest">Тест</button>
+  <select id="blk"></select>
+  <button id="shuf">Перемешать</button>
+  <button id="reset">Сбросить</button>
+ </div>
+ <div class="stat"><span id="cnt"></span><span id="sc"></span></div>
+</header>
+<main>
+ <div id="res" class="res hide"></div>
+ <div id="list"></div>
+ <div class="act" id="fin"><button class="p" id="finish">Завершить тест</button></div>
+</main>
+<script src="data.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
