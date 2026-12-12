@@ -80,6 +80,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
    <input id="num" type="number" min="1" inputmode="numeric">
    <div class="chips" id="presets"></div>
    <span class="pool" id="pool"></span></div>
+  <div class="row"><span class="lab">Порядок</span><div class="chips" id="ords"></div></div>
   <div class="row"><button class="p" id="again">Новая выборка</button></div>
  </section>
  <div id="res" class="res hide"></div>
@@ -94,13 +95,13 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const short=t=>t.replace(/^БЛОК\s*/,'').replace(/\s*\(\d+ вопрос\S*\)/,'');
 // блоки: уникальные пары (раздел, название) в порядке появления
 const BLOCKS=[];DATA.forEach(q=>{let b=BLOCKS.find(x=>x.sec===q.sec&&x.blk===q.blk);if(!b)BLOCKS.push(b={sec:q.sec,blk:q.blk,n:0});b.n++;q.bi=BLOCKS.indexOf(b)});
-const cfg={sec:'all',bi:-1,n:20};
+const cfg={sec:'all',bi:-1,n:20,ord:false};
 let mode='study';const sess={study:null,test:null};
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function pool(){return DATA.filter(q=>(cfg.sec==='all'||q.sec===cfg.sec)&&(cfg.bi<0||q.bi===cfg.bi))}
 function build(src){
   const p=src||pool();const n=Math.max(1,Math.min(cfg.n||1,p.length));
-  const items=shuffle(p).slice(0,n).map(q=>{
+  const items=(cfg.ord?p.slice().sort((a,b)=>a.id-b.id):shuffle(p)).slice(0,n).map(q=>{
     const opts=shuffle(q.o.map((t,i)=>({t,ok:i===q.c})));
     return {q,o:opts.map(x=>x.t),c:opts.findIndex(x=>x.ok),sel:null,rev:false};
   });
@@ -118,9 +119,11 @@ function drawSetup(){
   $('num').max=N;$('num').value=cfg.n;
   const pr=[10,20,30,50].filter(v=>v<N);
   $('presets').innerHTML=pr.concat([N]).map(v=>'<button class="chip'+(cfg.n===v?' on':'')+'" data-n="'+v+'">'+(v===N?'Все':v)+'</button>').join('');
+  $('ords').innerHTML=[[false,'Случайный'],[true,'По порядку']].map(([k,t])=>'<button class="chip'+(cfg.ord===k?' on':'')+'" data-o="'+k+'">'+t+'</button>').join('');
   $('pool').textContent='из '+N+' доступных';
 }
 $('secs').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;cfg.sec=b.dataset.s;cfg.bi=-1;const N=pool().length;if(cfg.n>N)cfg.n=N;if(cfg.n<1)cfg.n=Math.min(20,N);drawSetup();resetAll()};
+$('ords').onclick=e=>{const b=e.target.closest('[data-o]');if(!b)return;cfg.ord=b.dataset.o==='true';drawSetup();resetAll()};
 $('blk').onchange=()=>{cfg.bi=+$('blk').value;drawSetup();resetAll()};
 $('presets').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;cfg.n=+b.dataset.n;drawSetup();resetAll()};
 $('num').onchange=()=>{const N=pool().length;let v=parseInt($('num').value,10);if(!(v>=1))v=1;cfg.n=Math.min(v,N);drawSetup();resetAll()};
@@ -149,14 +152,15 @@ function stats(s){
   const study=mode==='study';
   let ok=0,a=0;s.items.forEach(x=>{if(x.sel!=null&&(study||s.done)){a++;if(x.sel===x.c)ok++}});
   $('cnt').textContent='Отвечено: '+answered+' из '+n;
-  $('sc').textContent=study?'Верно: '+ok+' / '+a:(s.done?'Результат: '+ok+' / '+n:'Результат — после завершения');
+  $('sc').textContent=study?'Верно: '+ok+' / '+a:(s.done?'Оценка: '+grade(ok,n)+' ('+ok+' / '+n+')':'Результат — после завершения');
   $('pb').style.width=(n?answered/n*100:0)+'%';
 }
+function grade(ok,n){return ok*100<65*n?2:Math.min(10,3+Math.floor((ok*100-65*n)/(5*n)))}
 function result(s){
   const n=s.items.length,ok=s.items.filter(x=>x.sel===x.c).length;
   const wrong=n-ok,p=Math.round(ok/n*100);
   const skipped=s.items.filter(x=>x.sel==null).length;
-  $('res').innerHTML='<div class="big">'+ok+' из '+n+' ('+p+'%)</div><div class="sub">'+(skipped?'Без ответа: '+skipped+'. ':'')+(wrong?'Ошибок: '+wrong:'Без ошибок!')+'</div><div class="act">'+
+  $('res').innerHTML='<div class="big">Оценка: '+grade(ok,n)+'</div><div class="sub">'+ok+' из '+n+' ('+p+'%)</div><div class="sub">'+(skipped?'Без ответа: '+skipped+'. ':'')+(wrong?'Ошибок: '+wrong:'Без ошибок!')+'</div><div class="act">'+
    (wrong?'<button class="p" id="rBad">Работа над ошибками</button><button id="rOnly">'+(s.onlyBad?'Показать все':'Показать только ошибки')+'</button>':'')+
    '<button id="rNew">Новая выборка</button></div>';
   $('res').classList.remove('hide');
@@ -181,6 +185,7 @@ $('list').addEventListener('click',e=>{
   const s=sess[mode],o=e.target.closest('.o'),r=e.target.closest('.rv');
   if(o){const i=+o.dataset.i,k=+o.dataset.k,it=s.items[i];
     if(mode==='test'&&it.sel===k)it.sel=null;else it.sel=k;
+    if(mode==='test'&&s.items.every(x=>x.sel!=null)){s.done=true;draw();window.scrollTo(0,0);return}
     redrawCard(i);
     if(mode==='test'){const b=$('c'+i).querySelector('.o[data-k="'+k+'"]');if(b)b.focus({preventScroll:true})}}
   else if(r){const i=+r.dataset.r;s.items[i].rev=true;redrawCard(i)}
